@@ -1,14 +1,17 @@
 // 今天 — one glance. The scene is water: its level is what today may still spend. On the panel only what the day
 // needs: the money on hand, the things bought most often this month (one tap records one again), and the last
 // 24 hours of entries, with the way to everything else. How the period is going lives in 分析.
+// On the day the rent, the insurance and the bills go out they would fill that list: several fixed payments fold
+// into one row (their total), and unfold in place when it is tapped.
 import { html, icon, catIcon, money, facts } from '../html.js';
 import { attachWater } from '../water.js';
 import { dailyBudget, quickPicks } from '../../core/analysis.js';
-import { infoButton, infoPanel } from '../info.js';
+import { infoButton, infoPanel, infoAttrs } from '../info.js';
 import { categoryMap, unknownCategory } from '../../core/categories.js';
 import { formatMoney } from '../../core/money.js';
 import { addDays, dayLabel, longDateLabel, timeGreeting, todayISO } from '../../core/dates.js';
 import { cycleNote } from '../../core/periods.js';
+import { paidByHand } from '../../core/recurring.js';
 import { txRow } from './shared.js';
 import { openPlanSheet } from '../sheets/plan.js';
 import { openInstallGuide, isStandalone, isIOS } from '../sheets/guides.js';
@@ -24,6 +27,7 @@ const PICK_DAYS = 30;       // 常用 looks at the last month only, so it follow
 const PICK_LIMIT = 4;
 const RECENT_MS = 24 * 3_600_000;
 const RECENT_MAX = 5;
+const FOLD_FROM = 2;        // this many fixed payments in the list fold into one row
 
 /** The entries of the last 24 hours, newest first: today's, and yesterday's that were typed in less than a day ago. */
 function recentEntries(txs, today) {
@@ -44,6 +48,13 @@ const screen = {
     const b = dailyBudget({ txs: state.transactions, settings: state.settings, recurring: state.recurring, today, cash });
     const cats = categoryMap(state.categories);
     const recent = recentEntries(state.transactions, today);
+    // Fixed payments: logged by a fixed item, or one of them paid by hand (the same ones the allowance sets aside).
+    const byHand = new Set([...paidByHand(state.transactions, state.recurring).values()].map((t) => t.id));
+    const isFixed = (t) => t.type === 'expense' && (!!t.recurringId || byHand.has(t.id));
+    const fixed = recent.filter(isFixed);
+    const folded = fixed.length >= FOLD_FROM;
+    const rows = folded ? recent.filter((t) => !isFixed(t)) : recent;
+    const row = (t) => txRow(t, cats.get(t.categoryId) || unknownCategory(t.type), { today, showDate: false });
     const month = addDays(today, -PICK_DAYS);
     screen.picks = quickPicks(state.transactions.filter((t) => t.date > month), today, PICK_LIMIT);
     const h = hero(b, cycleNote(b.period, state.transactions, today), today);
@@ -86,8 +97,11 @@ const screen = {
             <a class="link" href="#/history">全部记录</a>
           </div>
           ${recent.length
-            ? html`<ul class="list">${recent.slice(0, RECENT_MAX).map((t) => txRow(t, cats.get(t.categoryId) || unknownCategory(t.type), { today, showDate: false }))}</ul>
-                ${recent.length > RECENT_MAX ? html`<a class="more" href="#/history">还有 ${recent.length - RECENT_MAX} 笔</a>` : ''}`
+            ? html`<ul class="list">
+                  ${rows.slice(0, RECENT_MAX).map(row)}
+                  ${folded ? fixedFold(fixed, cats, row) : ''}
+                </ul>
+                ${rows.length > RECENT_MAX ? html`<a class="more" href="#/history">还有 ${rows.length - RECENT_MAX} 笔</a>` : ''}`
             : html`<div class="empty-state empty-state--quiet">
                 <span class="empty-state__icon">${icon('sparkles')}</span>
                 <h3>这 24 小时还没有记录</h3>
@@ -158,6 +172,24 @@ function banners(state, demo) {
   return out;
 }
 
+/** Several fixed payments as one row: what they are, how many, their total. A tap unfolds them underneath. */
+function fixedFold(fixed, cats, row) {
+  const total = fixed.reduce((a, t) => a + t.amount, 0);
+  const names = [...new Set(fixed.map((t) => t.note || (cats.get(t.categoryId) || unknownCategory()).name))];
+  return html`<li class="fold">
+    <button type="button" class="row row--fold" ${infoAttrs('fixed-recent')}>
+      <span class="cat-icon cat-icon--fold">${icon('clock')}</span>
+      <span class="row__body">
+        <span class="row__title">固定支出</span>
+        <span class="row__subtitle">${fixed.length} 笔 · ${names.join('、')}</span>
+      </span>
+      <span class="row__value">${money(-total)}</span>
+      ${icon('chevron-down', 'row__chevron')}
+    </button>
+    ${infoPanel('fixed-recent', html`<ul class="list list--plain">${fixed.map(row)}</ul>`, 'fold__panel')}
+  </li>`;
+}
+
 /**
  * The scene's figure and what belongs to it: { tone, level (0 → 1 of today's allowance still there: the water),
  * figure (in the scene), notes (the first thing on the panel: warnings, and how the figure was worked out behind ⓘ) }.
@@ -204,7 +236,7 @@ function hero(b, cycleLine = '', today = todayISO()) {
     b.prorated ? html`<li>${icon('info')}<span>从${dayLabel(b.startDate)}开始记录，${THIS}预算已按剩余天数折算为 ${formatMoney(b.budget, { round: true })}${b.fixedTracked > 0 ? `（这之后才扣的固定支出 ${formatMoney(b.fixedTracked, { round: true })} 全额算在内）` : ''}</span></li>` : '',
     !cashLimit && b.reserved > 0 ? html`<li>${icon('clock')}<span>已预留${THIS}未到期的固定支出 ${formatMoney(b.reserved, { round: true })}</span></li>` : '',
     b.nextIncomeBills > 0 ? html`<li>${icon('calendar')}<span>${addDays(b.billsUntil, 1) > today ? `${dayLabel(addDays(b.billsUntil, 1))}起到期` : `到${dayLabel(b.period.end)}还要扣`}的固定支出约 ${formatMoney(b.nextIncomeBills, { round: true })}（例如房租）留给下次收入付，不从现在的钱里预留</span></li>` : '',
-    b.fixedToday > 0 ? html`<li>${icon('clock')}<span>今天的固定支出 ${formatMoney(b.fixedToday, { round: true })} 已提前预留，不占今天的额度</span></li>` : '',
+    b.fixedToday > 0 ? html`<li>${icon('clock')}<span>今天扣的固定支出 ${formatMoney(b.fixedToday, { round: true })} 另外算，不占今天的额度</span></li>` : '',
     b.spentBusiness > 0 ? html`<li>${icon('business')}<span>${b.countsBusiness
       ? `${THIS}已花 ${formatMoney(allRM * 100, { round: true })}：个人 ${formatMoney((allRM - bizRM) * 100, { round: true })} + 创业 ${formatMoney(bizRM * 100, { round: true })}（都算进预算）`
       : `${THIS}创业支出 ${formatMoney(b.spentBusiness, { round: true })} 不占预算（个人 ${formatMoney(personal, { round: true })}）`}</span></li>` : '',
