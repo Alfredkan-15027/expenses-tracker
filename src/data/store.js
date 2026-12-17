@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { DEFAULT_CATEGORIES } from '../core/categories.js';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../core/settings.js';
-import { generateDue } from '../core/recurring.js';
+import { findAutoDouble, generateDue } from '../core/recurring.js';
 import { todayISO } from '../core/dates.js';
 import { newId } from '../core/ids.js';
 
@@ -144,6 +144,15 @@ export async function deleteTransaction(id) {
   state.transactions = state.transactions.filter((x) => x.id !== id);
   emit('tx');
   return t;
+}
+
+/**
+ * `entry` (just typed in) is a fixed bill paid late: the item already logged its charge on the due day, and this is
+ * the same payment with its real date. The charge the item logged is removed and returned (null: nothing to replace).
+ */
+export async function replaceAutoDouble(entry) {
+  const auto = findAutoDouble(state.transactions, state.recurring, entry);
+  return auto ? deleteTransaction(auto.id) : null;
 }
 
 /** Put back a transaction exactly as it was (undo). */
