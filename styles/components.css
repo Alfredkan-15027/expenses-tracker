@@ -35,6 +35,13 @@
   --surface-rim: 0 0 0 0 transparent;
 }
 
+/* Glass never sits on glass: a glass button inside a sheet (the sheet is the glass) is a quiet well, not a second layer. */
+.sheet .btn--glass {
+  background: var(--sheet-well);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none;
+}
+
 /* ── Top bar ────────────────────────────────────────────────────────────────
    Clear while the scene shows; once the panel slides under it (.is-scrolled, set by main.js) content blurs and
    fades out towards the status bar, with no hard line, and the page's name appears (.show-title). */

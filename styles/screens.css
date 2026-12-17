@@ -118,6 +118,14 @@ html[data-screen="today"]:has(.scene--today[data-tone="bad"]) { --scene-a: var(-
 .pick__name { font: var(--text-footnote); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick__amount { font: 700 12px/16px var(--font-round); color: var(--label-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* 最近 24 小时 → the day's fixed payments as one row; a tap unfolds them underneath (.info-panel, see info.js) */
+.cat-icon--fold { background: var(--surface-2); color: var(--label-2); }
+.row--fold .row__subtitle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row--fold .row__chevron { flex: none; transition: transform var(--dur) var(--ease-spring); }
+.row--fold[aria-expanded="true"] .row__chevron { transform: rotate(180deg); }
+.fold__panel .info-panel__box { margin: 0; padding: 0; gap: 0; border-radius: 0; background: var(--fill-4); font: inherit; color: inherit; }
+.fold__panel .list { --sep-inset: 70px; }
+
 /* 对账 sheet */
 .cash-recorded { display: flex; flex-direction: column; gap: 6px; }
 .cash-recorded__value .money { font-size: 36px; line-height: 1.1; font-weight: 800; letter-spacing: -0.8px; }
@@ -285,6 +293,16 @@ html[data-screen="today"]:has(.scene--today[data-tone="bad"]) { --scene-a: var(-
 .tile--wide .tile__value { font-size: 21px; line-height: 26px; letter-spacing: -0.3px; }
 .tile--wide .tile__value .money__dec { font-size: 0.7em; }
 .tile__chevron { font-size: 14px; color: var(--label-3); flex: none; }
+
+/* 本期 / 类别 / 趋势: under 重点 the page shows one part at a time (.view); a part just switched to eases in */
+/* the three stay in reach under the top bar while their part scrolls */
+.views {
+  position: sticky; top: calc(var(--safe-top) + var(--navbar-h) + 6px); z-index: 4;
+  margin-top: 8px; background: var(--surface); box-shadow: var(--surface-rim), var(--surface-shadow);
+}
+.view { display: flex; flex-direction: column; gap: 16px; }
+.view.is-switching { animation: view-in 380ms var(--ease-out) both; }
+@keyframes view-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* 重点: tap one to unfold it */
 .insights { border-radius: var(--radius-card); overflow: hidden; }
