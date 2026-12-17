@@ -235,7 +235,7 @@ export function spendingModel({ txs, recurring = [], today, since = '' }) {
 }
 
 /**
- * Money on hand now (对账): the figure last filled in (设置 → 目前存款, `currentSavings` on `currentSavingsAt`) carried
+ * Money on hand now (对账): the figure last filled in (设置 → 手上的钱 · 对账, `currentSavings` on `currentSavingsAt`) carried
  * forward by what was recorded after it — + income − spending − money moved into investments (+ taken out).
  * Entries dated before that day are taken as already in the figure; entries on that day count when they were logged
  * after it was filled in (`currentSavingsTs`; without one, that day's entries are taken as included). Entries dated
@@ -802,7 +802,7 @@ export function buildInsights({ txs, ym, period, categories, profile, settings, 
     lean: { tone: 'good', title: '生活费很精简', extra: '低于 EPF 合理生活标准。省钱很好，但别省到影响吃饭、健康和工作效率。' },
     ok: { tone: 'good', title: '生活费在合理范围', extra: '符合吉隆坡 24 岁单身创业者的合理水平。' },
     high: { tone: 'warn', title: '生活费偏高', extra: flagged.length
-      ? '超过合理上限，建议先从下面标黄的类别开始收一收。'
+      ? '超过合理上限，建议先从「类别」里标黄的那几项开始收一收。'
       : unranged.length
         ? `有参考区间的类别都还在区间内，超出的部分主要来自没有参考区间的${name(unranged[0].categoryId)}（${figureText(unranged[0])}），先看看这一项能不能减少。`
         : '每个类别都还在参考区间内，是加起来超过了上限，可以先检视金额最大的固定开销（房租、订阅）。' },

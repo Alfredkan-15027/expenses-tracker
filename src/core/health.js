@@ -4,7 +4,7 @@ import { addMonths, dateInMonth, dayLabel, dayOf, monthOf, monthLabel } from './
 import { categoryMap } from './categories.js';
 import { isBusiness, isBusinessItem, trackingStart } from './analysis.js';
 import { daysBetween, payCycle } from './periods.js';
-import { firstWord, nearAmount as near, sameBill } from './recurring.js';
+import { dueMonthFor, firstWord, nearAmount as near, sameBill } from './recurring.js';
 import { formatMoney } from './money.js';
 
 const DAY_TOLERANCE = 3;            // a fixed item paid within ±2 days of its set day is fine
@@ -64,17 +64,21 @@ export function checkData({ transactions: txs, categories, recurring = [], setti
     // the 1st paid on 30 Sep), not this one's double.
     const day = items.get(t.recurringId)?.day ?? dayOf(t.date);
     const nextOrPrev = (d) => [-1, 1].some((k) => Math.abs(daysBetween(d, dateInMonth(addMonths(monthOf(t.date), k), day))) < DAY_TOLERANCE);
+    // Which charge a hand-typed entry stands for: the item's nearest due date (a bill due on the 30th and paid on
+    // 4 Dec is November's), so it doubles this entry when that is the month this entry was logged for.
+    const item = items.get(t.recurringId);
+    const forThisCharge = (u) => (item ? dueMonthFor(item, u.date) === monthOf(t.date) : monthOf(u.date) === monthOf(t.date) && !nextOrPrev(u.date));
     // A deleted item's entry doubles only the first charge of an item added back that month (its own last charge):
     // items that ran side by side were separate bills.
     const readded = (u) => lastOf.get(u.recurringId) === u && items.get(t.recurringId)?.startMonth === monthOf(t.date);
-    const m = loose.find((u) => monthOf(u.date) === monthOf(t.date) && sameBill(u, t) && !nextOrPrev(u.date)
-      && (!u.recurringId || readded(u)));
+    // Only about the same amount is the same charge twice (a second water bill of another amount is another bill)
+    const m = loose.find((u) => forThisCharge(u) && sameBill(u, t, true) && (!u.recurringId || readded(u)));
     if (!m) continue;
     claimed.add(m.id);
     out.push({
       id: `fixdup:${t.id}:${m.id}`, level: 'warn', kind: 'fixed-double',
       title: `${t.note || catName(t.categoryId)} 可能记了两次`,
-      body: `${monthLabel(monthOf(t.date), false)}已由固定项目自动记了 ${formatMoney(t.amount)}，同月又有一笔${m.recurringId ? '已删除的固定项目留下的' : '手动'}记录 ${formatMoney(m.amount)}。`,
+      body: `${monthLabel(monthOf(t.date), false)}已由固定项目自动记了 ${formatMoney(t.amount)}，${dayLabel(m.date, today)}又有一笔${m.recurringId ? '已删除的固定项目留下的' : '手动'}记录 ${formatMoney(m.amount)}。`,
       txIds: [t.id, m.id], fix: { type: 'delete', txId: m.id },
     });
   }

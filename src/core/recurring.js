@@ -1,5 +1,5 @@
 // Fixed monthly items (rent, phone plan, subscriptions, salary…) that are logged automatically.
-import { addMonths, dateInMonth, dayOf, monthOf, monthRange } from './dates.js';
+import { addMonths, dateInMonth, dayOf, monthOf, monthRange, parseISO } from './dates.js';
 
 const MAX_BACKFILL_MONTHS = 12;
 
@@ -68,13 +68,44 @@ export const nearAmount = (a, amount) => Math.abs(a - amount) <= Math.max(100, M
 /**
  * Could entry `t` be this fixed item's charge: same kind, category and about the amount, and not a bill whose name
  * says otherwise ("Maxis 手机" is not "Unifi 宽带" at a similar price). A note with no Latin word ("九月房租") can't
- * tell, so it still matches.
+ * tell, so it still matches. The very same name also counts at another amount, within reason (half to double): a
+ * utility bill is not the same every month, and a bill typed in under its own name is that bill — unless `strict`
+ * (is it the very same charge twice? then only about the same amount will do).
  */
-export function sameBill(t, { type, categoryId, amount, note }) {
-  if (t.type !== type || t.categoryId !== categoryId || !nearAmount(t.amount, amount)) return false;
+export function sameBill(t, { type, categoryId, amount, note }, strict = false) {
+  if (t.type !== type || t.categoryId !== categoryId) return false;
+  if (!nearAmount(t.amount, amount)) {
+    if (strict) return false;
+    const name = (t.note || '').trim();
+    return !!name && name === (note || '').trim() && t.amount * 2 >= amount && t.amount <= amount * 2;
+  }
   const a = firstWord(t.note);
   const b = firstWord(note);
   return !a || !b || a === b;
+}
+
+const DAY_MS = 86_400_000;
+const daysFrom = (a, b) => Math.round((parseISO(b) - parseISO(a)) / DAY_MS); // b − a, in days
+/** A payment this many days (or fewer) before or after a due date still settles that due date. */
+export const DUE_GRACE_DAYS = 7;
+
+/**
+ * Which month's due date a payment typed in by hand settles: the nearest one. A bill due on the 30th and paid on
+ * 1 Nov settles 30 Oct's — not November's, whose bill (30 Nov) is still to come — and one paid on 4 Dec settles
+ * 30 Nov's. The neighbouring month's due date counts only within DUE_GRACE_DAYS of it (so rent due on the 25th and
+ * paid on 5 Nov is still November's, paid early); otherwise it is the entry's own month's, as ever.
+ */
+export function dueMonthFor(item, date) {
+  const ym = monthOf(date);
+  let best = ym;
+  let bestGap = Math.abs(daysFrom(date, dateInMonth(ym, item.day)));
+  const prev = addMonths(ym, -1);
+  const late = daysFrom(dateInMonth(prev, item.day), date); // days after the previous month's due date
+  if (late >= 0 && late <= DUE_GRACE_DAYS && late <= bestGap) { best = prev; bestGap = late; }
+  const next = addMonths(ym, 1);
+  const early = daysFrom(date, dateInMonth(next, item.day)); // days before the next month's due date
+  if (early >= 0 && early <= DUE_GRACE_DAYS && early < bestGap) best = next;
+  return best;
 }
 
 /**
@@ -90,11 +121,19 @@ export function paidByHand(txs = [], recurring = []) {
   const used = new Set();
   const items = recurring.filter((r) => r.active && r.amount > 0).sort((a, b) => b.amount - a.amount);
   for (const r of items) {
+    // Each entry settles the due date nearest to it (dueMonthFor); of several for one due date, the closest to it.
+    const best = new Map();
     for (const t of txs) {
       if (t.recurringId || used.has(t.id) || !sameBill(t, r)) continue;
-      const ym = monthOf(t.date);
-      const key = `${r.id}|${ym}`;
-      if (logged.has(key) || out.has(key) || (r.startMonth && r.startMonth > ym)) continue;
+      const m = dueMonthFor(r, t.date);
+      const key = `${r.id}|${m}`;
+      if (logged.has(key) || (r.startMonth && r.startMonth > m)) continue;
+      const gap = Math.abs(daysFrom(dateInMonth(m, r.day), t.date));
+      const b = best.get(key);
+      if (!b || gap < b.gap || (gap === b.gap && Math.abs(t.amount - r.amount) < Math.abs(b.t.amount - r.amount))) best.set(key, { t, gap });
+    }
+    for (const [key, { t }] of best) {
+      if (out.has(key)) continue;
       out.set(key, t);
       used.add(t.id);
     }
@@ -118,6 +157,26 @@ export function paidByHand(txs = [], recurring = []) {
 }
 
 const sameNote = (t, r) => t.type === r.type && t.categoryId === r.categoryId && !!(t.note || '').trim() && (t.note || '').trim() === (r.note || '').trim();
+
+/**
+ * The charge a fixed item logged itself that an entry just typed in by hand is the same payment as: same bill, and
+ * it settles the due date that charge was logged for, within 10 days of it. Null when there is none. (A payment made
+ * late is typed in after the item already logged its charge on the due day: one of the two has to go.)
+ */
+export function findAutoDouble(txs, recurring, entry) {
+  if (!entry || entry.recurringId) return null;
+  let best = null;
+  for (const r of recurring) {
+    if (!sameBill(entry, r)) continue;
+    const m = dueMonthFor(r, entry.date);
+    for (const t of txs) {
+      if (t.recurringId !== r.id || t.id === entry.id || monthOf(t.date) !== m) continue;
+      const gap = Math.abs(daysFrom(t.date, entry.date));
+      if (gap <= 10 && (!best || gap < best.gap)) best = { t, gap };
+    }
+  }
+  return best ? best.t : null;
+}
 
 /**
  * An entry this month that looks like the same fixed item: typed in by hand, or (when `recurring` is passed) logged
