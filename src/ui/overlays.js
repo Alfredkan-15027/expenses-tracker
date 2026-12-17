@@ -171,6 +171,7 @@ export function confirmDialog({ title, message, confirm = '确定', cancel = '�
 // ── Toast ───────────────────────────────────────────────────────────────────
 
 let toastTimer = null;
+let toastFrame = 0;
 
 /** toast('已记录', { action: { label: '撤销', onClick }, tone: 'success'|'error', duration }) */
 export function toast(message, { action, tone = 'default', duration = 3800, icon: ic } = {}) {
@@ -190,9 +191,17 @@ export function toast(message, { action, tone = 'default', duration = 3800, icon
   const btn = el.querySelector('.toast__action');
   if (btn) btn.onclick = () => { hide(); action.onClick(); haptic(); };
   clearTimeout(toastTimer);
-  requestAnimationFrame(() => el.classList.add('is-visible'));
+  cancelAnimationFrame(toastFrame);
+  toastFrame = requestAnimationFrame(() => el.classList.add('is-visible'));
   toastTimer = setTimeout(hide, duration);
   function hide() {
     el.classList.remove('is-visible');
   }
+}
+
+/** Put away the toast showing now, if any (its 撤销 with it). */
+export function hideToast() {
+  clearTimeout(toastTimer);
+  cancelAnimationFrame(toastFrame);
+  document.querySelector('.toast')?.classList.remove('is-visible');
 }
