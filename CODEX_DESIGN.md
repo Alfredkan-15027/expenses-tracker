@@ -94,8 +94,9 @@ npm run dev
 使用者要的是「第一眼就看完」。所以：
 
 - **按钮旁边不放说明小字**。能用图标说清楚的只放图标（dock、日期、备注、搜索、选日期）；文字只留给不说就会误会的开关（例如「创业」）。提示只在出错时出现（`.entry__hint` 平时是空的、不占位置）。
-- **首页只有四样**：今天还能花（水）、手上的钱、常用（最近 30 天买得最多的 4 样，会跟着变）、最近 24 小时的记录 +「全部记录」。本期预算、预计结余这些分析放在「分析」页。
+- **首页只有四样**：今天还能花（水）、手上的钱、常用（最近 30 天买得最多的 4 样，会跟着变）、最近 24 小时的记录 +「全部记录」。本期预算、预计结余这些分析放在「分析」页。同一天有两笔以上固定支出时折成一行「固定支出」，点开才展开。
 - **列表一次只给一页**：记录页是一张平的列表，每行「名称 ／ 类别 · 日期 时间 ／ 金额」，先 12 笔，底下「查看更多」（`.more`）；筛选、选某一天（`.tool` 里的日历）和搜索都收在一排小按钮里，搜索框点了才出现。
+- **分析页一次只看一段**：第一屏是结余和「重点」；其余分成「本期／类别／趋势」三段，点了才切换（`src/ui/screens/insights.js` 的 `VIEWS`）。新加的内容放进其中一段，不要再往重点上面堆。
 - **选项多就先给常用的**：记一笔只摆最常用的 4 个类别 +「更多」；分析页的类别只列前 5 个 +「查看全部」，每一行的参考范围、评级说明点开才看得到（`.cat__detail`）。
 - 细则、解释一律收进 ⓘ。新增任何东西之前先问：不看它，这一页还成立吗？成立就不要默认显示。
 
@@ -163,12 +164,12 @@ npm run dev
 | 页面 | class |
 |---|---|
 | 今天 · 场景 | `.scene--today[data-tone=good｜warn｜bad｜calm]`、`.water`（canvas；颜色读 `--water-top｜bottom｜back｜line｜glint`）、`.allowance[data-tone]`、`.allowance__label`、`.allowance__amount`、`.allowance__sub`、`.allowance--setup`、`.allowance__setup` |
-| 今天 · 面板 | `.hero-notes`（警告 + ⓘ 的说明）；手上的钱 `.cash-tile[data-tone=warn]`、`.cash-tile__icon`、`__body`、`__label`、`__sub`（只在有保留存款或太久没对账时出现）、`__value`、`__cta`；常用 `.picks`（四格）、`.pick`、`.pick__name`、`.pick__amount`；最近 24 小时用通用的 `.list` + `.row--tx`、`.more` |
+| 今天 · 面板 | `.hero-notes`（警告 + ⓘ 的说明）；手上的钱 `.cash-tile[data-tone=warn]`、`.cash-tile__icon`、`__body`、`__label`、`__sub`（只在有保留存款或太久没对账时出现）、`__value`、`__cta`；常用 `.picks`（四格）、`.pick`、`.pick__name`、`.pick__amount`；最近 24 小时用通用的 `.list` + `.row--tx`、`.more`；最近 24 小时里同一天的几笔固定支出折成一行：`.fold`、`.row--fold`（`[aria-expanded]`）、`.cat-icon--fold`、`.fold__panel`（展开用 `.info-panel` 的机制） |
 | 分析 · 本期卡片（`src/ui/screens/period.js`） | `.period`、`.period__head`、`.period__title`、`.period__range`、`.period__left`、`.period__spend[data-tone=spend｜over]`、`.period__saving`、`.period__figure`、`.period__label`、`.period__value`（`.is-negative`）、`.period__sub`、`.period__foot`、`.period__days`、`.period__axis`、`.period__now` |
 | 对账 | `.cash-form`、`.cash-recorded`、`.cash-recorded__value`、`.cash-breakdown`（`.is-income`）、`.cash-split`、`.cash-diff[data-tone=good｜warn｜info｜bad]`、`.cash-choice`、`.cash-choice__row`、`.cash-choice__sub` |
 | 记录 | `.scene--history`、`.month`、`.month__figure`、`.month__days`、`.month__axis`；面板：`.toolbar`（分段控件 + 两颗 `.tool`）、`.search`（点了搜索才出现）、`.day-chip`（选中某一天时，点它取消）、一张 `.list`、`.more` |
 | 分析 · 场景 | `.scene--insights`、`.flow[data-tone=good｜bad]`、`.flow__bars`、`.flow__row`（`--in`、`--out`）、`.flow__label`、`.flow__track`、`.flow__value` |
-| 分析 · 面板 | `.tiles`、`.tile--rate[data-tone]`、`.tile--top`；重点 `.insights`、`.insight[data-tone]`、`.insight__head`、`.insight__icon`、`.insight__title`、`.insight__figure`、`.insight__chevron`、`.insight__body`；钱去哪了 `.where`、`.where__top`、`.groups-box`、`.groups__title`、`.groups`、`.groups__row[data-group]`、`.groups__label`、`.groups__value`、`.cat`（`.is-extra` = 前 5 名以外，默认隐藏）、`.cat__detail`（点开才有的参考范围）、`.row--cat`、`.row__share`、`.row__sharebar`；对照 `.bench[data-tier]`、`.bench__head`、`.bench__profile`、`.bench__amount`；Runway `.runway[data-tone]`、`.runway__main`、`.runway__value`、`.runway__unit`、`.runway__cells`、`.runway__cell`（一格 = 一个月）、`.runway__scale`、`.runway__text`、`.goal`、`.goal__head`；`.stat-grid`、`.stat`、`.stat__label`、`.stat__value`（`.is-income`、`.is-negative`）、`.stat__note`、`.insight-line[data-tone]` |
+| 分析 · 面板 | `.tiles`、`.tile--rate[data-tone]`、`.tile--top`；重点 `.insights`、`.insight[data-tone]`、`.insight__head`、`.insight__icon`、`.insight__title`、`.insight__figure`、`.insight__chevron`、`.insight__body`；钱去哪了 `.where`、`.where__top`、`.groups-box`、`.groups__title`、`.groups`、`.groups__row[data-group]`、`.groups__label`、`.groups__value`、`.cat`（`.is-extra` = 前 5 名以外，默认隐藏）、`.cat__detail`（点开才有的参考范围）、`.row--cat`、`.row__share`、`.row__sharebar`；对照 `.bench[data-tier]`、`.bench__head`、`.bench__profile`、`.bench__amount`；Runway `.runway[data-tone]`、`.runway__main`、`.runway__value`、`.runway__unit`、`.runway__cells`、`.runway__cell`（一格 = 一个月）、`.runway__scale`、`.runway__text`、`.goal`、`.goal__head`；`.stat-grid`、`.stat`、`.stat__label`、`.stat__value`（`.is-income`、`.is-negative`）、`.stat__note`、`.insight-line[data-tone]`；重点下面的三段切换 `.views`（`.segmented`，吸在顶栏下方）、当前那一段 `.view`（刚切换时 `.is-switching`） |
 | 记一笔 | `.entry[data-kind=expense｜income][data-ready=true｜false]`（还没输入金额时类别格变淡）、`.entry__type`、`.entry__hint`（只在缺东西时有字）、`.entry__meta`（日期、备注、创业三颗小按钮）、`.entry__note`（点了备注才出现的输入框）、`.entry__delete`、`.entry__save`。支出：点类别即保存；收入：选类型后按「保存收入」 |
 | 投资 | `.scene--invest[data-status=preparing｜ahead｜tight｜behind｜done｜missed]`、`.goal-foot`；面板：`.trigger[data-reached]`、`.trigger__head`、`.trigger__title`、`.plan`、`.plan__lead`、`.rate-table`、`.rate-table__cell`（`.is-mid` = 建议值）、`.rate-table__rate`、`.rate-table__amount`、`.plan__facts`、`.holdings`、`.row--holding`、`.delta.is-up｜is-down`、`.disclaimer` |
 | 投资表单 | `.invest-form`、`.plan-editor`、`.holding-detail`、`.holding-detail__head`、`.holding-detail__kind`、`.action-row`、`.choice-cards--wrap`、`.list--values`、`.value-input`、`.row--history`、`.row__delete` |
