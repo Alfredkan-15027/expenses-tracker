@@ -27,6 +27,7 @@ export function openSheet(opts) {
 export async function confirmDialog() { return true; }
 export async function alertDialog() { return true; }
 export function toast() {}
+export function hideToast() {}
 export function closeTopSheet() {}
 export function closeAllSheets() {}
 `;

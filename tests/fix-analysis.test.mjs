@@ -34,10 +34,10 @@ const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim
 /** Render the 分析 screen on `today`, showing the period with `key` (default: the running one). */
 function render({ txs, settings = {}, recurring = [], categories = DEFAULT_CATEGORIES, investFlows = [] }, today, key = '') {
   const state = { transactions: txs, categories, settings: sanitizeSettings(settings), recurring, investFlows };
-  screen.render({ state, today }); // settles the view mode
+  screen.render({ state, today, view: 'all' }); // settles the view mode
   const to = key || periodFor(today, { txs, settings: state.settings, today }).key;
   screen.onClick({ target: { closest: (sel) => (sel === '[data-period]' ? { dataset: { period: to }, disabled: false } : null) } }, { rerender() {} });
-  return String(screen.render({ state, today }));
+  return String(screen.render({ state, today, view: 'all' }));
 }
 
 // ── The monthly model ────────────────────────────────────────────────────────────────────────────────────────────

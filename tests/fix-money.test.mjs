@@ -97,7 +97,7 @@ test('a finished month RM 1 short: the savings rate reads 0%, not -0%', () => {
 test('分析: a total change of 30 sen shows no −RM 0 / -0%, and categories that round to RM 0 are left out', () => {
   // Same first 12 days: RM 100.00 in September, RM 99.70 in October.
   const state = stateOf([tx('2026-09-05', 10000), tx('2026-10-05', 9970)], { startDate: '2026-08-01' });
-  const out = strip(insights.render({ state, today: '2026-10-12' }));
+  const out = strip(insights.render({ state, today: '2026-10-12', view: 'all' }));
   const section = out.slice(out.indexOf('与9月相比'), out.indexOf('近 6 个月'));
   assert.ok(section.length > 0);
   assert.doesNotMatch(section, /[−+-]RM 0\b|[−+-]0%/);
@@ -149,7 +149,7 @@ test('分析: 收入 − 支出 = 结余, and the fixed + day-to-day lines add u
     income('2026-10-01', 460040),
   ];
   const state = stateOf(txs, { expectedIncome: 400000, savingsTarget: 80000, startDate: '2026-09-13', currentSavings: 1000000 }, recurring);
-  const out = strip(insights.render({ state, today: '2026-10-12' }));
+  const out = strip(insights.render({ state, today: '2026-10-12', view: 'all' }));
   // The bento overview: 目前结余 (RM 3,014 .36 as the money component draws it) above 收入 and 支出, all to the sen.
   const grid = out.match(/目前结余 RM ([\d,]+) \.(\d\d) 收入 RM ([\d,]+\.\d\d) 支出 RM ([\d,]+\.\d\d)/);
   assert.ok(grid, out);
@@ -184,10 +184,10 @@ test('shares of one whole add up to 100%', () => {
 
   for (const amounts of [[10000, 10000, 10000], [1050, 1050, 7900]]) {
     const state = stateOf([tx('2026-10-03', amounts[0], 'food'), tx('2026-10-04', amounts[1], 'shopping'), tx('2026-10-05', amounts[2], 'learning')], { startDate: '2026-08-01' });
-    const out = strip(insights.render({ state, today: '2026-10-12' }));
+    const out = strip(insights.render({ state, today: '2026-10-12', view: 'all' }));
     const groups = out.slice(out.indexOf('钱花在哪一类'), out.indexOf('建议：必要开销'));
     assert.equal([...groups.matchAll(/(\d+)%/g)].reduce((a, m) => a + Number(m[1]), 0), 100, groups);
-    const rows = [...String(insights.render({ state, today: '2026-10-12' })).matchAll(/class="row__share">.*?<b>(\d+)%<\/b>/g)];
+    const rows = [...String(insights.render({ state, today: '2026-10-12', view: 'all' })).matchAll(/class="row__share">.*?<b>(\d+)%<\/b>/g)];
     assert.equal(rows.length, 3);
     assert.equal(rows.reduce((a, m) => a + Number(m[1]), 0), 100);
   }

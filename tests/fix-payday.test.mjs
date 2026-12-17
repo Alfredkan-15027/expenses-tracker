@@ -56,7 +56,7 @@ test('payday: a running period is compared only from its 7th day, without fixed 
   assert.equal(day1.comparable, false);
   const ins = buildInsights({ txs, period: cur, categories: DEFAULT_CATEGORIES, profile: {}, settings, today: '2026-11-14', recurring });
   assert.ok(!ins.some((i) => i.id === 'compare'), 'no "+6,000%" from one day');
-  assert.doesNotMatch(text(insights.render({ state, today: '2026-11-14' })), /与上一期相比/);
+  assert.doesNotMatch(text(insights.render({ state, today: '2026-11-14', view: 'all' })), /与上一期相比/);
 
   // A week on, the same daily habit compares flat: the hand-paid rent / insurance and the business payment are left out
   const later = [...txs, ...daily('2026-11-15', '2026-11-20', RM(40))];
@@ -78,7 +78,7 @@ test('payday: 储蓄率 and 结余 show where the period is heading, the same fi
   const ins = buildInsights({ txs, period: cur, categories: DEFAULT_CATEGORIES, profile: {}, settings, today: '2026-11-14', recurring });
   const sav = ins.find((i) => i.id === 'savings');
   assert.match(sav.title, /预计/);
-  const page = text(insights.render({ state, today: '2026-11-14' }));
+  const page = text(insights.render({ state, today: '2026-11-14', view: 'all' }));
   // The overview tile shows the insight's rate, not the "so far" rate of payday (RM 4,400 in, RM 2,840 out → 35%):
   // RM 4,400 − 2,840 − 35 more days × RM 40 = RM 160 by 12/19, 4%
   const tile = page.match(/预计储蓄率 (−?\d+%) 预计结余 (−?RM [\d,]+)/);
@@ -98,7 +98,7 @@ test('payday: 储蓄率 and 结余 show where the period is heading, the same fi
 });
 
 test('payday: the Runway tile and card show the same months; the small print is folded', () => {
-  const html = String(insights.render({ state, today: '2026-11-14' }));
+  const html = String(insights.render({ state, today: '2026-11-14', view: 'all' }));
   const tile = html.match(/够撑 ([\d.]+) 个月/)[1];
   const card = html.match(/runway__value">([^<]+)</)[1];
   assert.equal(tile, card);
@@ -120,7 +120,7 @@ test('insurance is protection: its own row, out of the living cost and of the �
   const ins = buildInsights({ txs: withClinic, period: cur, categories: DEFAULT_CATEGORIES, profile: {}, settings, today: '2026-11-14', recurring });
   assert.ok(!ins.some((i) => i.id === 'cat-health' || i.id === 'cat-insurance'));
   assert.match(ins.find((i) => i.id === 'verdict').body, /保险 RM 250／月 另计/);
-  const page = text(insights.render({ state: { ...state, transactions: withClinic }, today: '2026-11-14' }));
+  const page = text(insights.render({ state: { ...state, transactions: withClinic }, today: '2026-11-14', view: 'all' }));
   assert.match(page, /保险 保障，不算进生活费评估/);
   assert.match(page, /也不含保险（每月 RM 250）/);
 });

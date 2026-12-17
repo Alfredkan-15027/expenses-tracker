@@ -33,7 +33,7 @@ function renderToday({ txs, settings, recurring = [], today }) {
   // 今天: the figure lives in the scene, its warning and small print at the top of the panel.
   const hero = (out.match(/<section class="scene scene--today"[\s\S]*?<\/section>/)?.[0] || '') + (out.match(/<section class="hero-notes"[\s\S]*?<\/section>/)?.[0] || '');
   // 分析: how the period is going (spent against the budget, the balance it is heading for).
-  const rings = String(insightsScreen.render({ state, today })).match(/<section class="card period"[\s\S]*?<\/section>/)?.[0] || '';
+  const rings = String(insightsScreen.render({ state, today, view: 'all' })).match(/<section class="card period"[\s\S]*?<\/section>/)?.[0] || '';
   return { hero, rings, heroText: text(hero), ringsText: text(rings) };
 }
 
@@ -188,3 +188,49 @@ test('Today: a RM 0 budget (savings target = income) is a plan that is exceeded,
   // No plan at all is still "未设定预算"
   assert.match(renderToday({ txs, settings: sanitizeSettings({ startDate: '2026-11-01' }), today: '2026-11-10' }).ringsText, /未设定预算/);
 });
+
+test('今天: several fixed payments of the day fold into one row with their total; one stays a plain row', () => {
+  const settings = sanitizeSettings({ expectedIncome: RM(4000), savingsTarget: RM(1000), startDate: '2026-10-01' });
+  const today = '2026-11-10';
+  const now = Date.now();
+  const fixed = (amount, note, id) => tx(today, amount, 'housing', { note, recurringId: id, createdAt: now - 5000, updatedAt: now });
+  const lunch = tx(today, RM(12), 'food', { createdAt: now, updatedAt: now });
+  const page = (txs) => {
+    const state = { transactions: txs, recurring: [], categories: DEFAULT_CATEGORIES, settings: { ...settings, onboarded: true }, holdings: [], investFlows: [], valuations: [] };
+    return String(todayScreen.render({ state, today, demo: true })).match(/最近 24 小时[\s\S]*$/)[0];
+  };
+  const folded = page([lunch, fixed(RM(800), '房租', 'r1'), fixed(RM(250), '保险费', 'r2')]);
+  assert.match(folded, /class="row row--fold"/);
+  assert.match(text(folded), /固定支出 2 笔 · 房租、保险费 − RM 1,050 \.00/);
+  // the plain rows come first; the fixed ones wait inside the folded panel
+  assert.ok(folded.indexOf('row--fold') > folded.indexOf('row row--tx'));
+  assert.equal((folded.split('fold__panel')[1].match(/row row--tx/g) || []).length, 2);
+  const single = page([lunch, fixed(RM(800), '房租', 'r1')]);
+  assert.doesNotMatch(single, /row--fold/);
+  assert.equal((single.match(/row row--tx/g) || []).length, 2);
+});
+
+test('分析: 重点 comes first; under it one part at a time (本期 / 类别 / 趋势)', () => {
+  const settings = sanitizeSettings({ expectedIncome: RM(4000), savingsTarget: RM(1000), startDate: '2026-10-01' });
+  const today = '2026-11-10';
+  const txs = [income('2026-11-01', RM(4000)), tx('2026-11-02', RM(800), 'housing'), tx('2026-11-03', RM(30), 'food')];
+  const state = { transactions: txs, recurring: [], categories: DEFAULT_CATEGORIES, settings: { ...settings, onboarded: true }, holdings: [], investFlows: [], valuations: [] };
+  const page = (view) => String(insightsScreen.render({ state, today, view }));
+  const first = page();
+  assert.ok(first.indexOf('重点') < first.indexOf('class="segmented views"'));
+  assert.match(first, /class="card period"/);            // 本期 is the part shown first
+  assert.doesNotMatch(first, /钱去哪了|个人 Runway/);
+  const cats = page('cats');
+  assert.match(cats, /钱去哪了/);
+  assert.doesNotMatch(cats, /class="card period"|个人 Runway/);
+  const trend = page('trend');
+  assert.match(trend, /个人 Runway/);
+  assert.doesNotMatch(trend, /钱去哪了|class="card period"/);
+  // a tap on a segment switches the part
+  let redrawn = 0;
+  insightsScreen.onClick({ target: { closest: (sel) => (sel === '[data-view]' ? { dataset: { view: 'trend' } } : null) } }, { rerender() { redrawn += 1; } });
+  assert.equal(redrawn, 1);
+  assert.match(page(), /个人 Runway/);
+  insightsScreen.onClick({ target: { closest: (sel) => (sel === '[data-view]' ? { dataset: { view: 'period' } } : null) } }, { rerender() {} });
+});
+
