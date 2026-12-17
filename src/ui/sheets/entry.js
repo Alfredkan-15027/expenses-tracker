@@ -2,9 +2,9 @@
 // Kept bare: the amount, three small buttons (date, note, 创业), the few categories used most (the rest behind 更多),
 // and the keypad. Nothing explains itself until something is missing.
 import { html, icon, catIcon, mount } from '../html.js';
-import { openSheet, toast, confirmDialog } from '../overlays.js';
+import { openSheet, toast, hideToast, confirmDialog } from '../overlays.js';
 import { haptic } from '../haptics.js';
-import { state, addTransaction, updateTransaction, deleteTransaction, restoreTransaction } from '../../data/store.js';
+import { state, addTransaction, updateTransaction, deleteTransaction, restoreTransaction, replaceAutoDouble } from '../../data/store.js';
 import { activeCategories, categoryMap } from '../../core/categories.js';
 import { centsToInput, formatMoney, toCents } from '../../core/money.js';
 import { addDays, dayLabel, todayISO } from '../../core/dates.js';
@@ -37,6 +37,8 @@ function frequentCategories(cats, type, keep) {
  * tx: existing transaction to edit. type: 'expense' | 'income' for a new entry.
  */
 export function openEntrySheet({ tx = null, type = 'expense', date = null } = {}) {
+  // The last entry's toast would sit on the keypad's bottom row (⌫ under its 撤销): moving on to a new entry closes it.
+  hideToast();
   const editing = !!tx;
   const startType = tx?.type || type;
   const s = {
@@ -263,6 +265,16 @@ export function openEntrySheet({ tx = null, type = 'expense', date = null } = {}
     if (editing) { toast('已保存', { icon: 'check' }); return; }
     const cat = categoryMap(state.categories).get(saved.categoryId);
     const when = saved.date === todayISO() ? '' : ` · ${dayLabel(saved.date)}`;
+    // A fixed bill paid late is typed in after the item already logged its charge on the due day: it is the same
+    // payment, so the one logged by the item makes way for it (undo puts everything back).
+    const auto = saved.type === 'expense' ? await replaceAutoDouble(saved) : null;
+    if (auto) {
+      toast(`${saved.note || cat?.name || ''} ${formatMoney(saved.amount)}${when} · 已替换${dayLabel(auto.date)}自动记的那笔`, {
+        icon: 'check', tone: 'success',
+        action: { label: '撤销', onClick: async () => { await deleteTransaction(saved.id); await restoreTransaction(auto); } },
+      });
+      return;
+    }
     toast(`${cat?.name || ''} ${formatMoney(saved.amount)}${when}`, {
       icon: 'check', tone: 'success',
       action: { label: '撤销', onClick: () => deleteTransaction(saved.id) },
